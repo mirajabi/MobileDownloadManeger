@@ -28,3 +28,11 @@ jobs:
       - name: Run Unit Tests
         run: ./gradlew :downloader:testDebugUnitTest --stacktrace
 
+      - name: Assemble release library
+        run: ./gradlew :downloader:assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: downloader-release
+          path: downloader/build/outputs/aar/*-release.aar
+          if-no-files-found: error
