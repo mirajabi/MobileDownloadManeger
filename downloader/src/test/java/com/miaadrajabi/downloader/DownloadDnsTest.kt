@@ -50,4 +50,19 @@ class DownloadDnsTest {
         resolver(1).lookup("other.example")
         assertEquals(1, calls)
     }
+
+    @Test fun serviceRestoresDnsAndKeepsExplicitIcon() {
+        val listener = java.lang.reflect.Proxy.newProxyInstance(
+            DownloadListener::class.java.classLoader, arrayOf(DownloadListener::class.java)
+        ) { _, _, _ -> null } as DownloadListener
+        val dns = DownloadDnsConfig(mapOf(host to listOf("192.0.2.2")), 3, 1000L)
+        val saved = DownloadConfig(dns = dns, notification = NotificationConfig(smallIconRes = 7))
+        val restored = saved.forForegroundService(9, listener)
+        assertEquals(dns, restored.dns)
+        assertEquals(7, restored.notification.smallIconRes)
+        org.junit.Assert.assertSame(listener, restored.listeners.single())
+        val defaults = DownloadConfig().forForegroundService(9, listener)
+        org.junit.Assert.assertNull(defaults.dns)
+        assertEquals(9, defaults.notification.smallIconRes)
+    }
 }
