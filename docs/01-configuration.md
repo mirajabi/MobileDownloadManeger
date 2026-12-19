@@ -14,7 +14,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.github.mirajabi:MobileDownloadManeger:v1.3.7")
+    implementation("com.github.mirajabi:MobileDownloadManeger:v1.4.0")
 }
 ```
 
@@ -26,7 +26,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.github.mirajabi:MobileDownloadManeger:v1.3.7'
+    implementation 'com.github.mirajabi:MobileDownloadManeger:v1.4.0'
 }
 ```
 
@@ -50,6 +50,43 @@ DownloadForegroundService.configureService(this, builder -> {
     return kotlin.Unit.INSTANCE;
 });
 ```
+
+## DNS fallback
+
+DNS fallback is optional. Add dns(...) inside your existing configureService block or MobileDownloadManager.create(context) builder. Import com.miaadrajabi.downloader.DownloadDnsConfig. Replace the example hostname and IP with your own. For automatic backup only, use emptyList<String>() in Kotlin or java.util.Collections.<String>emptyList() in Java.
+
+```kotlin
+DownloadForegroundService.configureService(this) {
+    chunkCount(4)
+    dns(DownloadDnsConfig(
+        hosts = mapOf("downloads.example.com" to listOf("192.0.2.10")),
+        maxAttempts = 3,
+        retryDelayMillis = 500L,
+        backupMaxAgeMillis = 86_400_000L
+    ))
+}
+```
+
+```java
+DownloadForegroundService.configureService(this, builder -> {
+    builder.chunkCount(4);
+    builder.dns(new DownloadDnsConfig(
+        java.util.Collections.singletonMap("downloads.example.com",
+            java.util.Collections.singletonList("192.0.2.10")),
+        3, 500L, 86_400_000L));
+    return kotlin.Unit.INSTANCE;
+});
+```
+
+Only exact lowercase hostnames listed in hosts use this policy. Keep the original HTTPS URL, including any signed query. DNS fallback leaves the hostname and TLS checks intact.
+
+maxAttempts counts the first lookup (1–10, default 3). The delay between attempts is 0–10,000 ms (default 500). Android may cache failures. A successful lookup stops retries. HTTP errors and TLS failures do not trigger DNS fallback.
+
+After all lookups fail, OkHttp gets the latest unexpired direct HTTPS address first, then the configured numeric IPs in order, without duplicates. With neither available, lookup throws UnknownHostException. A first offline lookup needs a configured address and a usable network route.
+
+The backup survives process restarts. Its default lifetime is 24 hours from the last successful direct HTTPS connection acquisition. Set backupMaxAgeMillis to 0 to ignore backups. Storage is per hostname across networks. Service settings persist for scheduled downloads.
+
+To test, complete a direct HTTPS connection, restart the app and simulate DNS failure while keeping the server reachable. Repeat with backupMaxAgeMillis set to 0 to exercise the configured IPs.
 
 ## Step 3. Fill every optional setting
 

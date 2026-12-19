@@ -19,10 +19,10 @@
       <circle cx="18" cy="11" r="2.2" fill="#8ef0c6"/>
       <path d="M18 18 L25 22" stroke="#8b82ff" stroke-width="1.6" stroke-linecap="round"/>
     </svg>
-    <span>Fetch<small>Documentation · v1.3.7</small></span>
+    <span>Fetch<small>Documentation · v1.4.0</small></span>
   </a>
   <nav class="top-links" aria-label="Primary">
-    <a href="#ch-setup">Install</a>
+    <a href="#ch-setup">Install</a> <a href="#dns-fallback">DNS</a>
     <a href="#ch-call">In an app</a>
     <a href="fetch/index.html">Source pages</a>
     <a class="desktop-tab" href="desktop/">KMP Desktop</a>
@@ -106,7 +106,7 @@
     <h1>Install it, then start a download.</h1>
     <p class="lede">This is the install path for Fetch, and for any app that downloads with the same library. Work through the chapters in order. Each code sample can show Kotlin or Java on its own, and the switch at the top sets every sample at once.</p>
     <div class="cards">
-      <article><span class="n">1</span><strong>Add the library</strong><span>JitPack, tag v1.3.7. Sync, and the dependency is on the classpath.</span></article>
+      <article><span class="n">1</span><strong>Add the library</strong><span>JitPack, tag v1.4.0. Sync, and the dependency is on the classpath.</span></article>
       <article><span class="n">2</span><strong>Configure once</strong><span>Write the service settings before the first download. Do this from Application, or from the first screen.</span></article>
       <article><span class="n">3</span><strong>Enqueue a file</strong><span>The library saves the bytes. Your app still extracts the archive and installs the package.</span></article>
     </div>
@@ -120,7 +120,7 @@
         <div class="bar" aria-hidden="true"><i></i></div>
         <div class="chapters">
           <a href="#ch-call">Calls</a>
-          <a href="#ch-setup">Install</a>
+          <a href="#ch-setup">Install</a> <a href="#dns-fallback">DNS</a>
           <a href="#ch-storage">Storage</a>
           <a href="#ch-download">Download</a>
           <a href="#ch-notify">Notification</a>
@@ -596,7 +596,7 @@
 
     <article class="step" id="s1">
       <h3><span class="badge">1</span>Add the library</h3>
-      <p>Put JitPack in the repository list, then depend on tag <code>v1.3.7</code>. The next Gradle sync downloads it. Java projects use the Groovy form of the same two blocks.</p>
+      <p>Put JitPack in the repository list, then depend on tag <code>v1.4.0</code>. The next Gradle sync downloads it. Java projects use the Groovy form of the same two blocks.</p>
       <div class="snippet" data-lang="kotlin">
         <div class="snippet-bar">
           <div class="snippet-tabs" role="tablist" aria-label="Dependency language"><button type="button" data-pick="kotlin" aria-pressed="true">Kotlin</button><button type="button" data-pick="java" aria-pressed="false">Java</button></div>
@@ -607,18 +607,42 @@
 }
 
 dependencies {
-    implementation("com.github.mirajabi:MobileDownloadManeger:v1.3.7")
+    implementation("com.github.mirajabi:MobileDownloadManeger:v1.4.0")
 }</code></pre>
         <pre class="java"><code class="language-groovy">repositories {
     maven { url 'https://jitpack.io' }
 }
 
 dependencies {
-    implementation 'com.github.mirajabi:MobileDownloadManeger:v1.3.7'
+    implementation 'com.github.mirajabi:MobileDownloadManeger:v1.4.0'
 }</code></pre>
       </div>
     </article>
 
+    <article class="step" id="dns-fallback"><h3>Optional DNS fallback · v1.4.0</h3><p>DNS fallback is optional. Add dns(...) inside your existing configureService block or MobileDownloadManager.create(context) builder. Import com.miaadrajabi.downloader.DownloadDnsConfig. Replace the example hostname and IP with your own. For automatic backup only, use emptyList&lt;String>() in Kotlin or java.util.Collections.&lt;String>emptyList() in Java.</p><div class="snippet" data-lang="kotlin">
+        <div class="snippet-bar">
+          <div class="snippet-tabs" role="tablist" aria-label="Dependency language"><button type="button" data-pick="kotlin" aria-pressed="true">Kotlin</button><button type="button" data-pick="java" aria-pressed="false">Java</button></div>
+          <button type="button" class="copy">Copy</button>
+        </div>
+        <pre class="kotlin"><code class="language-kotlin">DownloadForegroundService.configureService(this) {
+    chunkCount(4)
+    dns(DownloadDnsConfig(
+        hosts = mapOf("downloads.example.com" to listOf("192.0.2.10")),
+        maxAttempts = 3,
+        retryDelayMillis = 500L,
+        backupMaxAgeMillis = 86_400_000L
+    ))
+}</code></pre>
+        <pre class="java"><code class="language-java">DownloadForegroundService.configureService(this, builder -&gt; {
+    builder.chunkCount(4);
+    builder.dns(new DownloadDnsConfig(
+        java.util.Collections.singletonMap("downloads.example.com",
+            java.util.Collections.singletonList("192.0.2.10")),
+        3, 500L, 86_400_000L));
+    return kotlin.Unit.INSTANCE;
+});</code></pre>
+      </div>
+    <p>Only exact lowercase hostnames listed in hosts use this policy. Keep the original HTTPS URL, including any signed query. DNS fallback leaves the hostname and TLS checks intact.</p><p>maxAttempts counts the first lookup (1–10, default 3). The delay between attempts is 0–10,000 ms (default 500). Android may cache failures. A successful lookup stops retries. HTTP errors and TLS failures do not trigger DNS fallback.</p><p>After all lookups fail, OkHttp gets the latest unexpired direct HTTPS address first, then the configured numeric IPs in order, without duplicates. With neither available, lookup throws UnknownHostException. A first offline lookup needs a configured address and a usable network route.</p><p>The backup survives process restarts. Its default lifetime is 24 hours from the last successful direct HTTPS connection acquisition. Set backupMaxAgeMillis to 0 to ignore backups. Storage is per hostname across networks. Service settings persist for scheduled downloads.</p><p>To test, complete a direct HTTPS connection, restart the app and simulate DNS failure while keeping the server reachable. Repeat with backupMaxAgeMillis set to 0 to exercise the configured IPs.</p></article>
     <article class="step" id="s2">
       <h3><span class="badge">2</span>Call configureService once</h3>
       <p>Do this before the first download. The library manifest already merges the service, the receivers, and the FileProvider. This call writes the settings that the service reads the next time it starts.</p>
