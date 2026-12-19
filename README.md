@@ -4,7 +4,7 @@
 
 [![JitPack](https://www.jitpack.io/v/mirajabi/MobileDownloadManeger.svg)](https://www.jitpack.io/#mirajabi/MobileDownloadManeger)
 [![minSdk 23](https://img.shields.io/badge/minSdk-23-6750A4)](docs/01-configuration.md)
-[![release](https://img.shields.io/badge/release-v1.4.0-1C1B1F)](https://github.com/mirajabi/MobileDownloadManeger/releases/tag/v1.4.0)
+[![release](https://img.shields.io/badge/release-v1.4.1-1C1B1F)](https://github.com/mirajabi/MobileDownloadManeger/releases/tag/v1.4.1)
 
 **Fetch** is the download desk. This repository contains the Android SDK/app and an independent **Kotlin Multiplatform desktop app**.
 
@@ -22,7 +22,7 @@ A compact Compose workspace with six Material palettes, frosted panels, a resiza
 
 **Mobile Download Manager** is the Android SDK underneath the Android Fetch app.
 
-Fetch keeps the screen: paste a link or a list, pick a time, and watch the queue. The SDK moves the bytes. Your app still extracts the archive and installs the package. The current release is `v1.4.0`.
+Fetch keeps the screen: paste a link or a list, pick a time, and watch the queue. The SDK moves the bytes. Your app still extracts the archive and installs the package. The current release is `v1.4.1`.
 
 <p align="center">
   <img src="docs/screenshots/downloading.png" width="180" alt="Fetch queue">
@@ -49,7 +49,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.github.mirajabi:MobileDownloadManeger:v1.4.0")
+    implementation("com.github.mirajabi:MobileDownloadManeger:v1.4.1")
 }
 ```
 
@@ -61,13 +61,13 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.github.mirajabi:MobileDownloadManeger:v1.4.0'
+    implementation 'com.github.mirajabi:MobileDownloadManeger:v1.4.1'
 }
 ```
 
-## New in v1.4.0 · DNS fallback
+## New in v1.4.1 · DNS fallback
 
-Retry name resolution, then try the last direct HTTPS address and any configured backup IPs. Existing downloads keep the system resolver by default.
+The foreground service now restores DNS settings when it starts. Retry name resolution, then try the last direct HTTPS address and any configured backup IPs. Existing downloads keep the system resolver by default.
 
 [Configure DNS in Kotlin or Java](docs/01-configuration.md#dns-fallback) · [Interactive guide](https://mirajabi.github.io/MobileDownloadManeger/#dns-fallback)
 
@@ -83,4 +83,4 @@ Each path opens in two forms. The guideline is the designed page, with chapters,
 
 Open a guideline in the browser. GitHub's file view only shows the HTML source.
 
-The built library and the Fetch apk for this tag are on the [v1.4.0 release](https://github.com/mirajabi/MobileDownloadManeger/releases/tag/v1.4.0).
+The built library and the Fetch apk for this tag are on the [v1.4.1 release](https://github.com/mirajabi/MobileDownloadManeger/releases/tag/v1.4.1).
