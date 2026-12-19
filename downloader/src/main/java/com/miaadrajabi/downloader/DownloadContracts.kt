@@ -5,7 +5,7 @@ import java.util.UUID
 /**
  * 1. Aggregates every configurable aspect of the download manager.
  */
-data class DownloadConfig(
+data class DownloadConfig @JvmOverloads constructor(
     val chunking: ChunkingConfig = ChunkingConfig(),
     val retryPolicy: RetryPolicy = RetryPolicy(),
     val enforceForegroundService: Boolean = true,
