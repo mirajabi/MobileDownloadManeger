@@ -19,7 +19,7 @@
       <circle cx="18" cy="11" r="2.2" fill="#8ef0c6"/>
       <path d="M18 18 L25 22" stroke="#8b82ff" stroke-width="1.6" stroke-linecap="round"/>
     </svg>
-    <span>Fetch<small>Documentation · v1.4.0</small></span>
+    <span>Fetch<small>Documentation · v1.4.1</small></span>
   </a>
   <nav class="top-links" aria-label="Primary">
     <a href="#ch-setup">Install</a> <a href="#dns-fallback">DNS</a>
@@ -106,7 +106,7 @@
     <h1>Install it, then start a download.</h1>
     <p class="lede">This is the install path for Fetch, and for any app that downloads with the same library. Work through the chapters in order. Each code sample can show Kotlin or Java on its own, and the switch at the top sets every sample at once.</p>
     <div class="cards">
-      <article><span class="n">1</span><strong>Add the library</strong><span>JitPack, tag v1.4.0. Sync, and the dependency is on the classpath.</span></article>
+      <article><span class="n">1</span><strong>Add the library</strong><span>JitPack, tag v1.4.1. Sync, and the dependency is on the classpath.</span></article>
       <article><span class="n">2</span><strong>Configure once</strong><span>Write the service settings before the first download. Do this from Application, or from the first screen.</span></article>
       <article><span class="n">3</span><strong>Enqueue a file</strong><span>The library saves the bytes. Your app still extracts the archive and installs the package.</span></article>
     </div>
@@ -596,7 +596,7 @@
 
     <article class="step" id="s1">
       <h3><span class="badge">1</span>Add the library</h3>
-      <p>Put JitPack in the repository list, then depend on tag <code>v1.4.0</code>. The next Gradle sync downloads it. Java projects use the Groovy form of the same two blocks.</p>
+      <p>Put JitPack in the repository list, then depend on tag <code>v1.4.1</code>. The next Gradle sync downloads it. Java projects use the Groovy form of the same two blocks.</p>
       <div class="snippet" data-lang="kotlin">
         <div class="snippet-bar">
           <div class="snippet-tabs" role="tablist" aria-label="Dependency language"><button type="button" data-pick="kotlin" aria-pressed="true">Kotlin</button><button type="button" data-pick="java" aria-pressed="false">Java</button></div>
@@ -607,19 +607,19 @@
 }
 
 dependencies {
-    implementation("com.github.mirajabi:MobileDownloadManeger:v1.4.0")
+    implementation("com.github.mirajabi:MobileDownloadManeger:v1.4.1")
 }</code></pre>
         <pre class="java"><code class="language-groovy">repositories {
     maven { url 'https://jitpack.io' }
 }
 
 dependencies {
-    implementation 'com.github.mirajabi:MobileDownloadManeger:v1.4.0'
+    implementation 'com.github.mirajabi:MobileDownloadManeger:v1.4.1'
 }</code></pre>
       </div>
     </article>
 
-    <article class="step" id="dns-fallback"><h3>Optional DNS fallback · v1.4.0</h3><p>DNS fallback is optional. Add dns(...) inside your existing configureService block or MobileDownloadManager.create(context) builder. Import com.miaadrajabi.downloader.DownloadDnsConfig. Replace the example hostname and IP with your own. For automatic backup only, use emptyList&lt;String>() in Kotlin or java.util.Collections.&lt;String>emptyList() in Java.</p><div class="snippet" data-lang="kotlin">
+    <article class="step" id="dns-fallback"><h3>Optional DNS fallback · v1.4.1</h3><p>DNS fallback is optional. Add dns(...) inside your existing configureService block or MobileDownloadManager.create(context) builder. Import com.miaadrajabi.downloader.DownloadDnsConfig. Replace the example hostname and IP with your own. For automatic backup only, use emptyList&lt;String>() in Kotlin or java.util.Collections.&lt;String>emptyList() in Java.</p><div class="snippet" data-lang="kotlin">
         <div class="snippet-bar">
           <div class="snippet-tabs" role="tablist" aria-label="Dependency language"><button type="button" data-pick="kotlin" aria-pressed="true">Kotlin</button><button type="button" data-pick="java" aria-pressed="false">Java</button></div>
           <button type="button" class="copy">Copy</button>

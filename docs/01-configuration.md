@@ -14,7 +14,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.github.mirajabi:MobileDownloadManeger:v1.4.0")
+    implementation("com.github.mirajabi:MobileDownloadManeger:v1.4.1")
 }
 ```
 
@@ -26,7 +26,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.github.mirajabi:MobileDownloadManeger:v1.4.0'
+    implementation 'com.github.mirajabi:MobileDownloadManeger:v1.4.1'
 }
 ```
 
