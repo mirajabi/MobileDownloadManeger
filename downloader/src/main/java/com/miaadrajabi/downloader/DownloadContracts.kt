@@ -14,7 +14,8 @@ data class DownloadConfig(
     val storage: StorageConfig = StorageConfig(),
     val installer: InstallerConfig = InstallerConfig(),
     val integrity: IntegrityConfig = IntegrityConfig(),
-    val listeners: List<DownloadListener> = emptyList()
+    val listeners: List<DownloadListener> = emptyList(),
+    val dns: DownloadDnsConfig? = null
 )
 
 /**

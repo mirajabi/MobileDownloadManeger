@@ -10,6 +10,10 @@ class DownloadManagerBuilder internal constructor(
     private val context: Context
 ) {
 
+    private var dnsConfig: DownloadDnsConfig? = null
+
+    fun dns(config: DownloadDnsConfig) = apply { dnsConfig = config }
+
     private var chunking: ChunkingConfig = ChunkingConfig()
     private var retryPolicy: RetryPolicy = RetryPolicy()
     private var enforceForegroundService: Boolean = true
@@ -266,6 +270,7 @@ class DownloadManagerBuilder internal constructor(
         storage = storage,
         installer = installer,
         integrity = integrity,
+        dns = dnsConfig,
         listeners = listeners.toList()
     )
 

@@ -42,7 +42,7 @@ class MobileDownloadManager private constructor(
     private val pausedStates = ConcurrentHashMap<String, PausedState>()
     private val chunkStateSnapshots = ConcurrentHashMap<String, MutableMap<Int, ChunkStateData>>()
     private val lastProgress = ConcurrentHashMap<String, Long>()
-    private val httpClient = OkHttpClient()
+    private val httpClient = config.dns?.createClient(appContext) ?: OkHttpClient()
     private val chunkedDownloader = ChunkedDownloader(httpClient)
     private val activeDownloads = AtomicInteger(0)
     private val trackedIds = ConcurrentHashMap.newKeySet<String>()
