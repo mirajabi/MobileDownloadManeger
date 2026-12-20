@@ -50,94 +50,22 @@ class DownloadForegroundService : Service() {
             Log.w(TAG, "Saved configuration is missing or corrupt; using defaults")
         }
 
-        return MobileDownloadManager.createRecovering(this) {
-            // Apply chunking configuration
-            chunkCount(savedConfig.chunking.chunkCount)
-            chunkParallel(savedConfig.chunking.preferParallel)
-            chunkMinSize(savedConfig.chunking.minChunkSizeBytes)
-
-            // Apply retry policy
-            retryPolicy(
-                maxAttempts = savedConfig.retryPolicy.maxAttempts,
-                initialDelayMillis = savedConfig.retryPolicy.initialDelayMillis,
-                backoffMultiplier = savedConfig.retryPolicy.backoffMultiplier
-            )
-
-            // Apply notification configuration
-            notificationChannel(
-                id = savedConfig.notification.channelId,
-                name = savedConfig.notification.channelName,
-                description = savedConfig.notification.channelDescription
-            )
-            notificationShowProgress(savedConfig.notification.showProgressPercentage)
-            notificationPersistent(savedConfig.notification.persistent)
-            savedConfig.notification.smallIconRes?.let { notificationIcon(it) }
-                ?: notificationIcon(notificationIconRes ?: android.R.drawable.stat_sys_download)
-
-            // Apply scheduler configuration
-            val scheduleTime = savedConfig.scheduler.exactStartTime
-            if (scheduleTime != null) {
-                if (scheduleTime.year != null && scheduleTime.month != null && scheduleTime.dayOfMonth != null) {
-                    exactScheduleDate(
-                        year = scheduleTime.year,
-                        month = scheduleTime.month,
-                        dayOfMonth = scheduleTime.dayOfMonth,
-                        hour = scheduleTime.hour,
-                        minute = scheduleTime.minute,
-                        allowWhileIdle = savedConfig.scheduler.allowWhileIdle
-                    )
-                } else {
-                    exactSchedule(
-                        hour = scheduleTime.hour,
-                        minute = scheduleTime.minute,
-                        weekday = scheduleTime.weekday,
-                        allowWhileIdle = savedConfig.scheduler.allowWhileIdle
-                    )
-                }
-            } else {
-                savedConfig.scheduler.periodicIntervalMinutes?.let { periodicSchedule(intervalMinutes = it) }
-            }
-            schedulerUseAlarmManager(savedConfig.scheduler.useAlarmManager)
-
-            // Apply storage configuration
-            storageDestinations(savedConfig.storage.downloadDirs)
-            storageOverwrite(savedConfig.storage.overwriteExisting)
-            storageValidateFreeSpace(
-                savedConfig.storage.validateFreeSpace,
-                savedConfig.storage.minFreeSpaceBytes
-            )
-            storageUsePublicDownloads(savedConfig.storage.preferExternalPublic)
-            storagePublicDownloadsFolder(savedConfig.storage.publicFolder)
-
-            // Apply installer configuration
-            installerPromptOnCompletion(
-                savedConfig.installer.promptOnCompletion,
-                savedConfig.installer.fallbackMimeType
-            )
-            integrityValidation(
-                verifyFileSize = savedConfig.integrity.verifyFileSize,
-                verifyChecksum = savedConfig.integrity.verifyChecksum,
-                verifyApkStructure = savedConfig.integrity.verifyApkStructure,
-                verifyContentType = savedConfig.integrity.verifyContentType,
-                verifyApkSignature = savedConfig.integrity.verifyApkSignature
-            )
-
-            // Add relay listener for UI communication
-            addListener(object : DownloadListener {
-                override fun onQueued(handle: DownloadHandle) = relay { it.onQueued(handle) }
-                override fun onStarted(handle: DownloadHandle) = relay { it.onStarted(handle) }
-                override fun onProgress(handle: DownloadHandle, progress: DownloadProgress) =
-                    relay { it.onProgress(handle, progress) }
-                override fun onPaused(handle: DownloadHandle) = relay { it.onPaused(handle) }
-                override fun onResumed(handle: DownloadHandle) = relay { it.onResumed(handle) }
-                override fun onCompleted(handle: DownloadHandle) = relay { it.onCompleted(handle) }
-                override fun onFailed(handle: DownloadHandle, error: Throwable?) =
-                    relay { it.onFailed(handle, error) }
-                override fun onRetry(handle: DownloadHandle, attempt: Int) =
-                    relay { it.onRetry(handle, attempt) }
-                override fun onCancelled(handle: DownloadHandle) = relay { it.onCancelled(handle) }
-            })
+        val listener = object : DownloadListener {
+            override fun onQueued(handle: DownloadHandle) = relay { it.onQueued(handle) }
+            override fun onStarted(handle: DownloadHandle) = relay { it.onStarted(handle) }
+            override fun onProgress(handle: DownloadHandle, progress: DownloadProgress) =
+                relay { it.onProgress(handle, progress) }
+            override fun onPaused(handle: DownloadHandle) = relay { it.onPaused(handle) }
+            override fun onResumed(handle: DownloadHandle) = relay { it.onResumed(handle) }
+            override fun onCompleted(handle: DownloadHandle) = relay { it.onCompleted(handle) }
+            override fun onFailed(handle: DownloadHandle, error: Throwable?) =
+                relay { it.onFailed(handle, error) }
+            override fun onRetry(handle: DownloadHandle, attempt: Int) =
+                relay { it.onRetry(handle, attempt) }
+            override fun onCancelled(handle: DownloadHandle) = relay { it.onCancelled(handle) }
         }
+        val icon = notificationIconRes ?: android.R.drawable.stat_sys_download
+        return MobileDownloadManager.createRecovering(this, savedConfig.forForegroundService(icon, listener))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -473,3 +401,10 @@ private fun defaultDownloadPath(context: Context): String {
     if (!dir.exists()) dir.mkdirs()
     return dir.absolutePath
 }
+
+// Keep all persisted settings, including DNS, when restoring a service manager.
+internal fun DownloadConfig.forForegroundService(icon: Int, listener: DownloadListener): DownloadConfig =
+    copy(
+        notification = notification.copy(smallIconRes = notification.smallIconRes ?: icon),
+        listeners = listeners + listener
+    )

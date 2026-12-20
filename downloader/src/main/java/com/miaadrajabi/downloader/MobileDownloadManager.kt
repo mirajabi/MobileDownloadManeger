@@ -43,7 +43,6 @@ class MobileDownloadManager private constructor(
     private val chunkStateSnapshots = ConcurrentHashMap<String, MutableMap<Int, ChunkStateData>>()
     private val lastProgress = ConcurrentHashMap<String, Long>()
     private val httpClient = OkHttpClient()
-    private val chunkedDownloader = ChunkedDownloader(httpClient)
     private val activeDownloads = AtomicInteger(0)
     private val trackedIds = ConcurrentHashMap.newKeySet<String>()
     private val reservedIds = ConcurrentHashMap.newKeySet<String>()
@@ -466,6 +465,10 @@ class MobileDownloadManager private constructor(
         chunkStateUpdater: ((ChunkStateData) -> Unit)? = null
     ) {
         val policy = config.retryPolicy
+        val networkConfig = config.dns ?: DownloadDnsConfig(emptyMap())
+        val chunkedDownloader = ChunkedDownloader(networkConfig.createClient(appContext, httpClient) { title, message ->
+            notificationHelper.network(handle, title, message)
+        })
         var attempt = 1
         var delayMs = policy.initialDelayMillis
         var plannedChunkStates = existingChunkStates
@@ -496,6 +499,7 @@ class MobileDownloadManager private constructor(
             try {
                 val allListeners = listeners + extraListeners
                 allListeners.forEach { it.onStarted(handle) }
+                notificationHelper.beginAttempt(handle, attempt, policy.maxAttempts)
                 val downloadResult = chunkedDownloader.download(
                     request,
                     resolution,
@@ -581,6 +585,7 @@ class MobileDownloadManager private constructor(
                         markAbandoned(request, resolution, generation)
                         return
                     }
+                    notificationHelper.retryWait(handle, attempt, policy.maxAttempts, delayMs)
                     listeners.forEach { it.onRetry(handle, attempt) }
                     if (!delayUnlessInterrupted(delayMs) { noteInterrupt(it) }) {
                         return
@@ -612,6 +617,7 @@ class MobileDownloadManager private constructor(
                     markAbandoned(request, resolution, generation)
                     return
                 } else {
+                    notificationHelper.retryWait(handle, attempt, policy.maxAttempts, delayMs)
                     listeners.forEach { it.onRetry(handle, attempt) }
                     plannedChunkStates = emptyList()
                     currentStartOffset = 0L
@@ -643,6 +649,7 @@ class MobileDownloadManager private constructor(
                     if (attemptGeneration[handle.id] == generation) {
                         persistRecord(request, resolution, DownloadRecovery.RETRY_WAIT, generation, false)
                     }
+                    notificationHelper.retryWait(handle, attempt, policy.maxAttempts, delayMs)
                     listeners.forEach { it.onRetry(handle, attempt) }
                     plannedChunkStates = currentChunkStates(handle.id)
                     val lastProgressBytes = lastProgress[handle.id] ?: 0L
@@ -951,4 +958,3 @@ private fun List<ChunkStateData>.totalCompletedBytes(): Long {
         max(0L, state.nextOffset - state.start)
     }
 }
-

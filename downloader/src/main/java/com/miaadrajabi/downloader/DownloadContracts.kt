@@ -5,7 +5,7 @@ import java.util.UUID
 /**
  * 1. Aggregates every configurable aspect of the download manager.
  */
-data class DownloadConfig(
+data class DownloadConfig @JvmOverloads constructor(
     val chunking: ChunkingConfig = ChunkingConfig(),
     val retryPolicy: RetryPolicy = RetryPolicy(),
     val enforceForegroundService: Boolean = true,
@@ -14,7 +14,8 @@ data class DownloadConfig(
     val storage: StorageConfig = StorageConfig(),
     val installer: InstallerConfig = InstallerConfig(),
     val integrity: IntegrityConfig = IntegrityConfig(),
-    val listeners: List<DownloadListener> = emptyList()
+    val listeners: List<DownloadListener> = emptyList(),
+    val dns: DownloadDnsConfig? = null
 )
 
 /**

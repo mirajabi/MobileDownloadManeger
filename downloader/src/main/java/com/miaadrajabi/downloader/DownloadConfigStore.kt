@@ -53,6 +53,7 @@ internal object DownloadConfigStore {
         put("storage", storage.toJson())
         put("installer", installer.toJson())
         put("integrity", integrity.toJson())
+        dns?.let { put("dns", it.toJson()) }
     }
 
     private fun ChunkingConfig.toJson(): JSONObject = JSONObject().apply {
@@ -223,6 +224,7 @@ internal object DownloadConfigStore {
             scheduler = json.getJSONObject("scheduler").toSchedulerConfig(),
             storage = json.getJSONObject("storage").toStorageConfig(),
             installer = json.optJSONObject("installer")?.toInstallerConfig() ?: InstallerConfig(),
+            dns = json.optJSONObject("dns")?.let { DownloadDnsConfig.fromJson(it) },
             integrity = json.optJSONObject("integrity")?.toIntegrityConfig() ?: IntegrityConfig(),
             listeners = emptyList()
         )
