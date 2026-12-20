@@ -50,18 +50,56 @@ data class DownloadDnsConfig(
         }
     }
 
-    internal fun createClient(context: Context): OkHttpClient {
+    internal fun createClient(context: Context, base: OkHttpClient, report: (String, String) -> Unit): OkHttpClient {
         val prefs = context.getSharedPreferences("downloader_https_backup", Context.MODE_PRIVATE)
-        val resolver = DownloadDns(this, readBackup = { host ->
+        val resolver = DownloadDns(this, report = report, readBackup = { host ->
             prefs.getString(host, null)?.split('|', limit = 2)?.let { parts ->
                 parts.first().toLongOrNull()?.let { Backup(it, parts.last()) }
             }
         })
-        return OkHttpClient.Builder().dns(resolver).eventListener(object : EventListener() {
+        return base.newBuilder().dns(if (hosts.isEmpty()) Dns.SYSTEM else resolver)
+            .eventListener(object : EventListener() {
+            override fun dnsStart(call: Call, domainName: String) {
+                report("DNS lookup", domainName)
+            }
+            override fun dnsEnd(call: Call, domainName: String, inetAddressList: List<InetAddress>) {
+                report("DNS routes", "$domainName · ${inetAddressList.size} IP")
+            }
+            override fun connectStart(call: Call, inetSocketAddress: java.net.InetSocketAddress, proxy: Proxy) {
+                report("TCP connecting", "${inetSocketAddress.address?.hostAddress}:${inetSocketAddress.port}")
+            }
+            override fun secureConnectStart(call: Call) {
+                report("TLS handshake", call.request().url.host)
+            }
+            override fun requestHeadersEnd(call: Call, request: okhttp3.Request) {
+                report("${request.method} · Waiting for server", request.url.host)
+            }
+            override fun responseHeadersEnd(call: Call, response: okhttp3.Response) {
+                val method = response.request.method
+                val title = when {
+                    response.code >= 400 -> "HTTP error"
+                    method == "HEAD" -> "Checking file"
+                    else -> "Waiting for data"
+                }
+                report(title, "$method · HTTP ${response.code} · ${response.request.url.host}")
+            }
+            override fun connectFailed(call: Call, inetSocketAddress: java.net.InetSocketAddress,
+                                       proxy: Proxy, protocol: okhttp3.Protocol?, ioe: java.io.IOException) {
+                val phase = if (ioe is javax.net.ssl.SSLException) "TLS" else "Connection"
+                report("$phase failed", "${inetSocketAddress.address?.hostAddress} · ${ioe.javaClass.simpleName}")
+            }
+            override fun callFailed(call: Call, ioe: java.io.IOException) {
+                val phase = when (ioe) {
+                    is UnknownHostException -> "DNS"
+                    is javax.net.ssl.SSLException -> "TLS"
+                    else -> call.request().method
+                }
+                report("$phase failed", "${call.request().url.host} · ${ioe.javaClass.simpleName}")
+            }
             override fun connectionAcquired(call: Call, connection: Connection) {
                 val route = connection.route()
                 val host = route.address.url.host
-                if (backupMaxAgeMillis == 0L || host !in hosts ||
+                if (hosts.isEmpty() || backupMaxAgeMillis == 0L || host !in hosts ||
                     connection.handshake() == null || route.proxy.type() != Proxy.Type.DIRECT) return
                 val ip = route.socketAddress.address?.hostAddress ?: return
                 if (literal(ip) != null) {
@@ -91,7 +129,8 @@ internal class DownloadDns(
     private val config: DownloadDnsConfig,
     private val readBackup: (String) -> Backup?,
     private val system: Dns = Dns.SYSTEM,
-    private val now: () -> Long = { System.currentTimeMillis() }
+    private val now: () -> Long = { System.currentTimeMillis() },
+    private val report: (String, String) -> Unit = { _, _ -> }
 ) : Dns {
     override fun lookup(hostname: String): List<InetAddress> {
         val host = hostname.toLowerCase(Locale.ROOT)
@@ -99,9 +138,11 @@ internal class DownloadDns(
         var failure = UnknownHostException(host)
         repeat(config.maxAttempts) { attempt ->
             try {
+                report("DNS ${attempt + 1}/${config.maxAttempts}", host)
                 val result = system.lookup(hostname)
                 if (result.isNotEmpty()) return result
             } catch (e: UnknownHostException) {
+                report("DNS failed", "$host · ${attempt + 1}/${config.maxAttempts}")
                 failure = e
             }
             if (attempt + 1 < config.maxAttempts && config.retryDelayMillis > 0) {
@@ -116,6 +157,7 @@ internal class DownloadDns(
         val backup = readBackup(host)?.takeIf {
             now() - it.timestamp in 0L until config.backupMaxAgeMillis
         }?.let { literal(it.ip) }
+        report("DNS fallback", "$host · backup=${backup != null} · config=${configured.size}")
         // OkHttp can try the remaining routes if the backup cannot connect.
         return (listOfNotNull(backup) + configured.mapNotNull { literal(it) })
             .distinct().ifEmpty { throw failure }

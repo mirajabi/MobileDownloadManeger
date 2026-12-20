@@ -65,7 +65,7 @@ internal class DownloadNotificationHelper(
             showStatus(
                 handle,
                 title = "Queued download",
-                text = handle.source,
+                text = android.net.Uri.parse(handle.source).host ?: "Download",
                 indeterminate = true,
                 withActions = true,
                 suppressProgress = false
@@ -73,10 +73,11 @@ internal class DownloadNotificationHelper(
         }
 
         override fun onStarted(handle: DownloadHandle) {
+            stopStages(handle)
             showStatus(
                 handle,
-                title = "Starting download",
-                text = handle.source,
+                title = "Preparing connection",
+                text = android.net.Uri.parse(handle.source).host ?: "Download",
                 indeterminate = true,
                 withActions = true,
                 suppressProgress = false
@@ -84,15 +85,17 @@ internal class DownloadNotificationHelper(
         }
 
         override fun onProgress(handle: DownloadHandle, progress: DownloadProgress) {
+            stopStages(handle)
             if (progressSuppressed.get()) return
             progressCoalescer.submit(handle, progress)
         }
 
         override fun onPaused(handle: DownloadHandle) {
+            stopStages(handle)
             showStatus(
                 handle,
                 title = "Download paused",
-                text = handle.source,
+                text = android.net.Uri.parse(handle.source).host ?: "Download",
                 indeterminate = false,
                 withActions = true,
                 isPaused = true,
@@ -101,10 +104,11 @@ internal class DownloadNotificationHelper(
         }
 
         override fun onResumed(handle: DownloadHandle) {
+            stopStages(handle)
             showStatus(
                 handle,
                 title = "Resuming download",
-                text = handle.source,
+                text = android.net.Uri.parse(handle.source).host ?: "Download",
                 indeterminate = true,
                 withActions = true,
                 isPaused = false,
@@ -113,10 +117,11 @@ internal class DownloadNotificationHelper(
         }
 
         override fun onCompleted(handle: DownloadHandle) {
+            stopStages(handle)
             showStatus(
                 handle,
                 title = "Download complete",
-                text = handle.source,
+                text = android.net.Uri.parse(handle.source).host ?: "Download",
                 indeterminate = false,
                 ongoing = false,
                 suppressProgress = true
@@ -124,10 +129,11 @@ internal class DownloadNotificationHelper(
         }
 
         override fun onFailed(handle: DownloadHandle, error: Throwable?) {
+            stopStages(handle)
             showStatus(
                 handle,
                 title = "Download failed",
-                text = error?.localizedMessage ?: "Unknown error",
+                text = failureDetail(handle, error),
                 indeterminate = false,
                 ongoing = false,
                 suppressProgress = true
@@ -135,11 +141,87 @@ internal class DownloadNotificationHelper(
         }
 
         override fun onCancelled(handle: DownloadHandle) {
+            stopStages(handle)
             cancel()
         }
     }
 
+    private var active: DownloadHandle? = null
+    private var stage = ""
+    private var detail = ""
+    private var started = 0L
+    private var currentAttempt = ""
+    private var lastProblem = ""
+    private var lastRender = 0L
+
+    private val stageTick = object : Runnable {
+        override fun run() {
+            synchronized(renderLock) {
+                val handle = active ?: return
+                val now = SystemClock.elapsedRealtime()
+                lastRender = now
+                showStatus(handle, "$stage · $currentAttempt",
+                    "$detail · ${(now - started) / 1000}s", true,
+                    withActions = true, suppressProgress = false)
+                mainHandler.postDelayed(this, 1000)
+            }
+        }
+    }
+
+    private fun stopStages(handle: DownloadHandle) {
+        synchronized(renderLock) {
+            if (active?.id == handle.id) {
+                active = null
+                mainHandler.removeCallbacks(stageTick)
+            }
+        }
+    }
+
+    private fun failureDetail(handle: DownloadHandle, error: Throwable?): String =
+        synchronized(renderLock) {
+            val cause = error?.javaClass?.simpleName ?: "Unknown error"
+            if (lastId == handle.id && lastProblem.isNotEmpty()) "$lastProblem · $cause" else cause
+        }
+
+    private var lastId: String? = null
+    fun beginAttempt(handle: DownloadHandle, attempt: Int, limit: Int) {
+        synchronized(renderLock) {
+            if (progressSuppressed.get()) return
+            active = handle
+            lastId = handle.id
+            currentAttempt = "$attempt/$limit"
+            lastProblem = ""
+            started = SystemClock.elapsedRealtime()
+            stage = "Preparing request"
+            detail = android.net.Uri.parse(handle.source).host ?: "HTTP"
+            mainHandler.removeCallbacks(stageTick)
+            mainHandler.postDelayed(stageTick, 350)
+        }
+    }
+
+    fun network(handle: DownloadHandle, title: String, message: String) {
+        synchronized(renderLock) {
+            if (active?.id != handle.id) return
+            stage = title
+            detail = message
+            if (title.contains("failed") || title == "HTTP error") lastProblem = "$title · $message"
+            android.util.Log.d("DownloadNetwork", "$currentAttempt $title · $message")
+            mainHandler.removeCallbacks(stageTick)
+            mainHandler.postDelayed(stageTick, (lastRender + 400 - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+        }
+    }
+
+    fun retryWait(handle: DownloadHandle, attempt: Int, limit: Int, delayMs: Long) {
+        synchronized(renderLock) {
+            if (progressSuppressed.get()) return
+            if (active?.id != handle.id) beginAttempt(handle, attempt, limit)
+            started = SystemClock.elapsedRealtime()
+            network(handle, "Retry in ${delayMs}ms", lastProblem.ifEmpty { "Download interrupted" })
+        }
+    }
+
     fun clearPendingUpdates() {
+        synchronized(renderLock) { active = null }
         synchronized(renderLock) {
             progressSuppressed.set(true)
             progressCoalescer.clear()
@@ -173,6 +255,7 @@ internal class DownloadNotificationHelper(
         val builder = baseBuilder(ongoing)
             .setContentTitle(title)
             .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setProgress(0, 0, indeterminate)
         if (withActions && ongoing) {
             addControlActions(builder, handle, isPaused)
